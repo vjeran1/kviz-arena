@@ -784,7 +784,7 @@
     if (topic === "music") return [12];
     if (topic === "tv") return [14];
     if (topic === "pub") return [15, 9, 21, 22, 23];
-    if (topic === "mix") return [11, 12, 14];
+    if (topic === "mix") return [11, 12, 14, 9];
     return [];
   }
 
@@ -862,6 +862,23 @@
     };
   }
 
+  function convertBuiltinTriviaToDuelItem(q) {
+    const options = shuffleArray(q.options);
+    return {
+      uid: `builtin-trivia-${q.id}`,
+      isBuiltin: true,
+      kind: "trivia",
+      categoryId: q.categoryId,
+      categoryLabel: q.categoryLabel,
+      difficulty: q.difficulty,
+      question: q.question,
+      options,
+      correctIndex: options.indexOf(q.correctAnswer),
+      correctAnswer: q.correctAnswer,
+      sourceUrl: q.sourceUrl
+    };
+  }
+
   function getUnusedLocalQuotes() {
     const used = state.duel.usedIds || {};
     return shuffleArray(
@@ -934,12 +951,23 @@
   async function refillTriviaQueueIfNeeded(topic) {
     const allCats = getTopicTriviaCategories(topic);
     if (!allCats.length) return;
-    if (filterUnusedTrivia(topic).length >= state.duel.roundLength) return;
-
     const used = state.duel.usedIds || {};
+    const existingIds = new Set((state.duel.triviaQueue || []).map((item) => item.uid));
+    const builtInItems = (window.BUILTIN_TRIVIA || [])
+      .filter((item) => allCats.includes(item.categoryId))
+      .filter((item) => !used[`builtin-trivia-${item.id}`] && !existingIds.has(`builtin-trivia-${item.id}`))
+      .map(convertBuiltinTriviaToDuelItem);
+    if (builtInItems.length) {
+      state.duel.triviaQueue.push(...builtInItems);
+      saveState();
+    }
+
+    const availableOnline = filterUnusedTrivia(topic).filter((item) => !item.isBuiltin);
+    if (availableOnline.length >= state.duel.roundLength) return;
+
     const countsByCat = new Map(allCats.map((id) => [id, 0]));
     for (const item of state.duel.triviaQueue || []) {
-      if (!used[item.uid] && countsByCat.has(item.categoryId)) {
+      if (!item.isBuiltin && !used[item.uid] && countsByCat.has(item.categoryId)) {
         countsByCat.set(item.categoryId, countsByCat.get(item.categoryId) + 1);
       }
     }
@@ -947,7 +975,6 @@
     const candidates = shuffleArray(allCats.filter((id) => countsByCat.get(id) === minCount));
     const fetched = await fetchOpenTdbCategory(candidates[0], 35);
 
-    const existingIds = new Set((state.duel.triviaQueue || []).map((x) => x.uid));
     for (const item of fetched) {
       if (!used[item.uid] && !existingIds.has(item.uid)) {
         state.duel.triviaQueue.push(item);
@@ -1159,7 +1186,11 @@
       const unusedQuotes = getUnusedLocalQuotes();
       const unusedCustomAll = getUnusedCustomQuestions();
       const unusedCustomQuotes = unusedCustomAll.filter((c) => c.kind === "quote");
-      const unusedTrivia = shuffleArray(filterUnusedTrivia(triviaTopic));
+      const triviaCandidates = filterUnusedTrivia(triviaTopic);
+      const unusedTrivia = [
+        ...shuffleArray(triviaCandidates.filter((item) => item.isBuiltin)).slice(0, 2),
+        ...shuffleArray(triviaCandidates.filter((item) => !item.isBuiltin))
+      ];
       const unusedSongs = shuffleArray(filterUnusedSongs());
       let picked = [];
       let topicExtras = [];
@@ -2405,6 +2436,14 @@
     const worthPts = computeDuelWorth(q);
     const currentQKey = getQuestionTimerKey();
     const hasValidHintVal = (val) => Boolean(val && val !== "N/A" && val !== "Nepoznato");
+    const sourceLabel = q.sourceUrl?.startsWith("https://science.nasa.gov/")
+      ? "NASA"
+      : q.sourceUrl?.startsWith("https://oceanservice.noaa.gov/")
+        ? "NOAA"
+        : "";
+    const sourceLinkHtml = isAnswered && sourceLabel
+      ? `<a href="${escapeHtml(q.sourceUrl)}" target="_blank" rel="noopener noreferrer" class="trivia-source">Izvor: ${sourceLabel}</a>`
+      : "";
 
     let preservedAudio = null;
     let preservedAudioPlaying = false;
@@ -2472,7 +2511,7 @@
         <div class="hints-grid">${hintsHtml}</div>
         ${
           isAnswered
-            ? `<div class="feedback ${d.answered.correct ? "ok" : "err"}">${escapeHtml(d.answered.feedbackText)}</div>`
+            ? `<div class="feedback ${d.answered.correct ? "ok" : "err"}">${escapeHtml(d.answered.feedbackText)}</div>${sourceLinkHtml}`
             : waitingClaim
               ? ""
               : `
@@ -2549,7 +2588,7 @@
         <div class="options-grid ${isTwoCol ? "two-col" : ""}">${optionsHtml}</div>
         ${
           isAnswered
-            ? `<div class="feedback ${d.answered.correct ? "ok" : "err"}">${escapeHtml(d.answered.feedbackText)}</div>`
+            ? `<div class="feedback ${d.answered.correct ? "ok" : "err"}">${escapeHtml(d.answered.feedbackText)}</div>${sourceLinkHtml}`
             : waitingClaim
               ? ""
               : `

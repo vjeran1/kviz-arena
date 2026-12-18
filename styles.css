@@ -393,6 +393,14 @@ select {
   color: var(--danger);
 }
 
+.trivia-source {
+  display: inline-block;
+  margin: 8px 0 0 2px;
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
 .card-actions {
   display: flex;
   justify-content: space-between;

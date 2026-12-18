@@ -15,10 +15,11 @@
 | `index.html` | Glavna HTML ljuska (`#view-duel`, gornja traka `.topbar` sa semaforom `.score-pill`, PWA install banner `#installBanner`). |
 | `styles.css` | Tamna mobilna tema, stilovi za semafor, čipove, kartice pitanja, autocomplete, audio player, konfete, Hall of Fame i forme. |
 | `app.js` | Cjelokupna logika igre, stanje (`localStorage`; spremljeni igrači su privatni po pregledniku), dohvat pitanja, bodovanje, krađa, tajmer, Web Audio SFX, Hall of Fame, statistika, Undo i vlastita pitanja. |
-| `quotes.js` | `window.BUILTIN_QUOTES` (24 ugrađena filmska citata s hintovima) i `window.MOVIE_CATALOG` (131 poznati film s godinama izlaska za lokalni autocomplete). |
+| `quotes.js` | `window.BUILTIN_QUOTES` (24 ugrađena filmska citata s hintovima) i `window.MOVIE_CATALOG` (131 film s godinama izlaska za lokalni autocomplete). |
+| `trivia.js` | 34 vlastita pitanja na hrvatskom o svemiru i Zemlji; svako sadrži poveznicu na izvor NASA-e ili NOAA-e. |
 | `server.py` | Lokalni višenitni Python HTTP poslužitelj (`ThreadingTCPServer`, port `8080`) koji poslužuje statične datoteke i `/api/*` rute. |
 | `manifest.json` | PWA manifest (`Kviz Arena`, `display: "standalone"`, `orientation: "portrait"`). |
-| `sw.js` | Service Worker (`CACHE_NAME = "kviz-arena-v9"`), network-first za app shell, zaobilazi `/api/` i vanjske domene. |
+| `sw.js` | Service Worker (`CACHE_NAME = "kviz-arena-v10"`), network-first za app shell, zaobilazi `/api/` i vanjske domene. |
 | `icon.svg` | SVG ikona aplikacije. |
 
 ### Datoteke koje `server.py` stvara na disku pri korištenju
@@ -38,6 +39,7 @@ python c:\Projekti\Kviz\server.py
 ```powershell
 python -m unittest discover -s tests -v
 node --check app.js
+node --test tests/test_trivia.cjs
 python -m py_compile server.py
 ```
 
@@ -87,6 +89,7 @@ Ova konfiguracija namjerava koristiti Python 3.14 i ne zahtijeva vanjske Python 
 - `film` (**Filmovi**): filmski citati, godina filma (6 opcija, `buildMovieYearItem`) i OpenTDB filmski kviz.
 - `tv` (**TV Serije**): OpenTDB kategorija `14`.
 - `pub` (**Pub Kviz**): OpenTDB kategorije `15` (Videoigre), `9` (Opće znanje), `21` (Sport), `22` (Geografija), `23` (Povijest).
+- Teme `mix` i `pub` uključuju do dva provjerena pitanja iz `trivia.js` po rundi, uz pitanja iz OpenTDB-a. Nakon odgovora prikazuje se poveznica na NASA/NOAA izvor.
 - `quotes` (**Samo citati**): ugrađeni citati (`BUILTIN_QUOTES`) + vlastiti citati.
 - `custom` (**Naša pitanja**): isključivo pitanja i citati iz `state.customQuestions`.
 
@@ -222,7 +225,7 @@ Ključ u `localStorage`: `movie_quotes_hub_v1`
 ## 6. Napomene za nastavak razvoja
 
 1. **Terminal i radni direktorij:** pokreni naredbe iz `c:\Projekti\Kviz`.
-2. **Cache busting:** Pri svakoj izmjeni u `index.html`, `styles.css`, `app.js` ili `quotes.js` obavezno podigni `CACHE_NAME` u `sw.js` (trenutno `"kviz-arena-v9"`).
+2. **Cache busting:** Pri svakoj izmjeni app shell datoteka obavezno podigni `CACHE_NAME` u `sw.js` (trenutno `"kviz-arena-v10"`).
 3. **Vanjski servisi bez API ključa:**
    - OpenTDB (`opentdb.com`) — pitanja su na engleskom; ima rate limit od 1 zahtjeva svakih 5 sekundi po IP-u.
    - iTunes Search API (`itunes.apple.com`) — vraća 30s audio previewe.

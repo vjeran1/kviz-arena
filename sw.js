@@ -1,9 +1,10 @@
-const CACHE_NAME = "kviz-arena-v9";
+const CACHE_NAME = "kviz-arena-v10";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./quotes.js",
+  "./trivia.js",
   "./app.js",
   "./manifest.json",
   "./icon.svg"
