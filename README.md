@@ -44,6 +44,8 @@ python -m py_compile server.py
 
 ## Besplatna javna objava
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/vjeran1/kviz-arena)
+
 Najjednostavnija opcija za ovaj projekt je **Render Web Service**:
 
 1. Napravi GitHub repozitorij i u njega prebaci ovu mapu.
