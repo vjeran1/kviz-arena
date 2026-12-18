@@ -16,7 +16,6 @@ DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
 os.makedirs(DATA_DIR, exist_ok=True)
 HOF_FILE = os.path.join(DATA_DIR, "hall_of_fame.json")
 CUSTOM_QUESTIONS_FILE = os.path.join(DATA_DIR, "custom_questions.json")
-PLAYERS_FILE = os.path.join(DATA_DIR, "players.json")
 USER_AGENT = "KvizArena/1.0 (+http://localhost)"
 JSON_LOCK = threading.RLock()
 MAX_JSON_ENTRIES = 5000
@@ -304,6 +303,9 @@ class AppHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
 
+        if parsed.path.casefold() == "/players.json":
+            return self.send_error(404)
+
         if parsed.path == "/api/health":
             return self.send_json({"ok": True})
 
@@ -357,12 +359,6 @@ class AppHandler(http.server.SimpleHTTPRequestHandler):
             return self.send_json({
                 "entries": read_json_list(CUSTOM_QUESTIONS_FILE),
                 "exists": os.path.exists(CUSTOM_QUESTIONS_FILE),
-            })
-
-        if parsed.path == "/api/players":
-            return self.send_json({
-                "entries": read_json_list(PLAYERS_FILE),
-                "exists": os.path.exists(PLAYERS_FILE),
             })
 
         return super().do_GET()
@@ -424,8 +420,6 @@ class AppHandler(http.server.SimpleHTTPRequestHandler):
             return self.handle_list_mutation(HOF_FILE)
         if parsed.path == "/api/custom-questions":
             return self.handle_list_mutation(CUSTOM_QUESTIONS_FILE)
-        if parsed.path == "/api/players":
-            return self.handle_list_mutation(PLAYERS_FILE)
         return self.send_json({"error": "Not found"}, status=404)
 
 

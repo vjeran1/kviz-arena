@@ -14,15 +14,14 @@
 | --- | --- |
 | `index.html` | Glavna HTML ljuska (`#view-duel`, gornja traka `.topbar` sa semaforom `.score-pill`, PWA install banner `#installBanner`). |
 | `styles.css` | Tamna mobilna tema, stilovi za semafor, čipove, kartice pitanja, autocomplete, audio player, konfete, Hall of Fame i forme. |
-| `app.js` | Cjelokupna logika igre, stanje (`localStorage` + sync sa serverom), dohvat pitanja, bodovanje, krađa, tajmer, Web Audio SFX, Hall of Fame, statistika, Undo i vlastita pitanja. |
+| `app.js` | Cjelokupna logika igre, stanje (`localStorage`; spremljeni igrači su privatni po pregledniku), dohvat pitanja, bodovanje, krađa, tajmer, Web Audio SFX, Hall of Fame, statistika, Undo i vlastita pitanja. |
 | `quotes.js` | `window.BUILTIN_QUOTES` (24 ugrađena filmska citata s hintovima) i `window.MOVIE_CATALOG` (131 poznati film s godinama izlaska za lokalni autocomplete). |
 | `server.py` | Lokalni višenitni Python HTTP poslužitelj (`ThreadingTCPServer`, port `8080`) koji poslužuje statične datoteke i `/api/*` rute. |
 | `manifest.json` | PWA manifest (`Kviz Arena`, `display: "standalone"`, `orientation: "portrait"`). |
-| `sw.js` | Service Worker (`CACHE_NAME = "kviz-arena-v7"`), network-first za app shell, zaobilazi `/api/` i vanjske domene. |
+| `sw.js` | Service Worker (`CACHE_NAME = "kviz-arena-v9"`), network-first za app shell, zaobilazi `/api/` i vanjske domene. |
 | `icon.svg` | SVG ikona aplikacije. |
 
 ### Datoteke koje `server.py` stvara na disku pri korištenju
-- `players.json` — trajno spremljena lista igrača (`id`, `name`, `color`, `active`).
 - `hall_of_fame.json` — trajna povijest zabilježenih rundi i mečeva.
 - `custom_questions.json` — vlastiti filmski citati i kviz pitanja dodani u tabu `✍️ Pitanja`.
 
@@ -136,10 +135,11 @@ Ova konfiguracija namjerava koristiti Python 3.14 i ne zahtijeva vanjske Python 
 - `GET /api/songs?batches=<1..8>` → nasumično bira kolekcije iz `SONG_SEEDS` (263 svjetska i regionalna pop, rock, metal, indie i soundtrack izvođača/kolekcije) i vraća pjesme s `previewUrl`.
 - `GET /api/hof` → `{ "entries": [...], "exists": bool }` iz `hall_of_fame.json`.
 - `GET /api/custom-questions` → `{ "entries": [...], "exists": bool }` iz `custom_questions.json`.
-- `GET /api/players` → `{ "entries": [...], "exists": bool }` iz `players.json`.
+
+Popis igrača ne izlaže se preko API-ja; sprema se samo lokalno u preglednik.
 
 ### `POST` rute
-Sve `POST` rute (`/api/hof`, `/api/custom-questions`, `/api/players`) koriste `handle_list_mutation` (limit tijela 5 MB) i podržavaju isti JSON protokol:
+`POST` rute (`/api/hof`, `/api/custom-questions`) koriste `handle_list_mutation` (limit tijela 5 MB) i podržavaju isti JSON protokol:
 - `{ "action": "clear" }` — prazni listu na disku.
 - `{ "action": "delete", "id": "<id>" }` — briše zapis po `id`.
 - `{ "action": "replace", "entries": [...] }` — zamjenjuje cijelu listu.
@@ -222,7 +222,7 @@ Ključ u `localStorage`: `movie_quotes_hub_v1`
 ## 6. Napomene za nastavak razvoja
 
 1. **Terminal i radni direktorij:** pokreni naredbe iz `c:\Projekti\Kviz`.
-2. **Cache busting:** Pri svakoj izmjeni u `index.html`, `styles.css`, `app.js` ili `quotes.js` obavezno podigni `CACHE_NAME` u `sw.js` (trenutno `"kviz-arena-v7"`).
+2. **Cache busting:** Pri svakoj izmjeni u `index.html`, `styles.css`, `app.js` ili `quotes.js` obavezno podigni `CACHE_NAME` u `sw.js` (trenutno `"kviz-arena-v9"`).
 3. **Vanjski servisi bez API ključa:**
    - OpenTDB (`opentdb.com`) — pitanja su na engleskom; ima rate limit od 1 zahtjeva svakih 5 sekundi po IP-u.
    - iTunes Search API (`itunes.apple.com`) — vraća 30s audio previewe.

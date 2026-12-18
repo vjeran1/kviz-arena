@@ -55,6 +55,7 @@
   let addingHofEntry = false;
   let showAllHof = false;
   let showResetPanel = false;
+  let showSavedPlayers = false;
   let activeTab = "play"; // "play" | "hof" | "custom"
   let showScoreAdjust = false;
   let customFormType = "quote"; // "quote" | "trivia"
@@ -1623,8 +1624,10 @@
       .map((t) => `<button type="button" class="chip ${d.topic === t.id ? "active" : ""}" data-duel-topic="${t.id}">${escapeHtml(t.short)}</button>`)
       .join("");
 
-    const rosterHtml = savedPlayers.length
-      ? savedPlayers
+    const inactivePlayers = savedPlayers.filter((p) => !p.active);
+    const visiblePlayers = savedPlayers.filter((p) => p.active || showSavedPlayers);
+    const rosterHtml = visiblePlayers.length
+      ? visiblePlayers
         .map((p) => `
           <span class="roster-chip-wrap">
             <button type="button" class="chip ${p.active ? "active" : ""}" data-toggle-player="${escapeHtml(p.id)}">
@@ -1635,7 +1638,7 @@
           </span>
         `)
         .join("")
-      : `<div style="font-size:0.8rem;color:var(--muted);">Nema spremljenih igrača. Dodaj prvog igrača ispod!</div>`;
+      : `<div style="font-size:0.8rem;color:var(--muted);">Nema aktivnih igrača. Dodaj igrača ili prikaži spremljene.</div>`;
 
     const lenChips = getAllowedRoundLengths(activePlayers.length)
       .map((n) => `<button type="button" class="chip ${Number(d.roundLength) === n ? "active" : ""}" data-duel-len="${n}">${n} pitanja</button>`)
@@ -1674,8 +1677,13 @@
               ${savedPlayers.length ? `<button type="button" class="btn btn-ghost btn-sm" id="clearAllPlayersBtn">Obriši sve</button>` : ""}
             </div>
             <div class="setup-player-grid">${rosterHtml}</div>
+            ${inactivePlayers.length ? `
+              <button type="button" class="btn btn-ghost btn-sm saved-players-toggle" id="toggleSavedPlayersBtn">
+                ${showSavedPlayers ? "Sakrij spremljene igrače" : `Prikaži spremljene igrače (${inactivePlayers.length})`}
+              </button>
+            ` : ""}
             <form class="guess-form setup-add-player" id="addPlayerForm">
-              <input class="input" id="newPlayerNameInput" type="text" maxlength="20" placeholder="Dodaj igrača" />
+              <input class="input" id="newPlayerNameInput" type="text" maxlength="20" placeholder="Dodaj / aktiviraj igrača" />
               <button type="submit" class="btn btn-secondary btn-sm">Dodaj</button>
             </form>
           </section>
@@ -2688,14 +2696,19 @@
         const target = players.find((p) => p.id === id);
         if (!target) return;
         target.active = !target.active;
+        showSavedPlayers = false;
         syncRoundLengthForPlayers();
         saveState();
         renderDuelView();
-        postListApi("./api/players", { action: "replace", entries: state.savedPlayers });
       });
     });
 
-    document.getElementById("clearAllPlayersBtn")?.addEventListener("click", async () => {
+    document.getElementById("toggleSavedPlayersBtn")?.addEventListener("click", () => {
+      showSavedPlayers = !showSavedPlayers;
+      renderDuelView();
+    });
+
+    document.getElementById("clearAllPlayersBtn")?.addEventListener("click", () => {
       if (!state.savedPlayers.length) return;
       if (!window.confirm("Obrisati SVE igrače iz liste?")) return;
       state.savedPlayers = [];
@@ -2706,7 +2719,6 @@
       syncRoundLengthForPlayers();
       saveState();
       renderDuelView();
-      await postListApi("./api/players", { action: "clear" });
     });
 
     document.querySelectorAll("[data-rename-player]").forEach((btn) => {
@@ -2727,7 +2739,6 @@
         target.name = trimmed;
         saveState();
         renderDuelView();
-        await postListApi("./api/players", { action: "replace", entries: state.savedPlayers });
       });
     });
 
@@ -2745,11 +2756,10 @@
         syncRoundLengthForPlayers();
         saveState();
         renderDuelView();
-        postListApi("./api/players", { action: "delete", id });
       });
     });
 
-    document.getElementById("addPlayerForm")?.addEventListener("submit", async (e) => {
+    document.getElementById("addPlayerForm")?.addEventListener("submit", (e) => {
       e.preventDefault();
       const input = document.getElementById("newPlayerNameInput");
       const name = input?.value.trim() || "";
@@ -2757,10 +2767,10 @@
       const existing = getSavedPlayers().find((p) => normalizeTitle(p.name) === normalizeTitle(name));
       if (existing) {
         existing.active = true;
+        showSavedPlayers = false;
         syncRoundLengthForPlayers();
         saveState();
         renderDuelView();
-        await postListApi("./api/players", { action: "replace", entries: state.savedPlayers });
         return;
       }
       const newPlayer = {
@@ -2770,11 +2780,11 @@
         active: true
       };
       state.savedPlayers.push(newPlayer);
+      showSavedPlayers = false;
       getPlayerScore(newPlayer.id);
       syncRoundLengthForPlayers();
       saveState();
       renderDuelView();
-      await postListApi("./api/players", { action: "replace", entries: state.savedPlayers });
     });
 
     document.querySelectorAll("[data-duel-topic]").forEach((btn) => {
@@ -3271,7 +3281,6 @@
   }
 
   renderDuelView();
-  syncListFromServer("./api/players", "savedPlayers", null);
   syncListFromServer("./api/hof", "hallOfFame", (a, b) => (b.timestamp || 0) - (a.timestamp || 0));
   syncListFromServer("./api/custom-questions", "customQuestions", (a, b) => (b.timestamp || 0) - (a.timestamp || 0));
 })();

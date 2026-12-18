@@ -607,6 +607,10 @@ select {
   margin-top: 8px;
 }
 
+.saved-players-toggle {
+  margin-top: 8px;
+}
+
 .topic-grid,
 .setup-option-grid {
   display: grid;

@@ -1,5 +1,8 @@
+import http.client
 import os
+import socketserver
 import tempfile
+import threading
 import unittest
 
 import server
@@ -29,6 +32,27 @@ class ServerHelpersTests(unittest.TestCase):
         project_dir = os.path.dirname(os.path.dirname(__file__))
         for name in ("Dockerfile", "render.yaml", "Procfile", ".gitignore"):
             self.assertTrue(os.path.isfile(os.path.join(project_dir, name)), name)
+
+    def test_player_names_are_not_exposed_by_http(self):
+        with socketserver.ThreadingTCPServer(("127.0.0.1", 0), server.AppHandler) as httpd:
+            worker = threading.Thread(target=httpd.serve_forever, daemon=True)
+            worker.start()
+            try:
+                conn = http.client.HTTPConnection(*httpd.server_address, timeout=5)
+                conn.request("GET", "/api/players")
+                self.assertEqual(conn.getresponse().status, 404)
+                conn.request("GET", "/players.json")
+                self.assertEqual(conn.getresponse().status, 404)
+                conn.request(
+                    "POST",
+                    "/api/players",
+                    body='{"action":"replace","entries":[{"id":"p1","name":"Friend"}]}',
+                    headers={"Content-Type": "application/json"},
+                )
+                self.assertEqual(conn.getresponse().status, 404)
+                conn.close()
+            finally:
+                httpd.shutdown()
 
 
 if __name__ == "__main__":
