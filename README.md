@@ -46,6 +46,11 @@ python -m py_compile server.py
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/vjeran1/kviz-arena)
 
+Javna instalacija:
+
+- **Render aplikacija:** https://kviz-arena-dcch.onrender.com
+- Besplatna instanca se može uspavati nakon neaktivnosti i ponovno pokrenuti pri sljedećem posjetu.
+
 Najjednostavnija opcija za ovaj projekt je **Render Web Service**:
 
 1. Napravi GitHub repozitorij i u njega prebaci ovu mapu.
