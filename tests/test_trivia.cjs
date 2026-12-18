@@ -8,8 +8,10 @@ const sandbox = { window: {} };
 const sourcePath = path.join(__dirname, "..", "trivia.js");
 vm.runInNewContext(fs.readFileSync(sourcePath, "utf8"), sandbox);
 const questions = sandbox.window.BUILTIN_TRIVIA;
+const dockerfile = fs.readFileSync(path.join(__dirname, "..", "Dockerfile"), "utf8");
 
 test("curated trivia has unique ids and sourced, unambiguous answers", () => {
+  assert.match(dockerfile, /COPY .*trivia\.js/);
   assert.equal(questions.length, 34);
   assert.equal(new Set(questions.map((question) => question.id)).size, questions.length);
   assert.equal(new Set(questions.map((question) => question.question)).size, questions.length);
