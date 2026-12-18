@@ -18,7 +18,7 @@
 | `quotes.js` | `window.BUILTIN_QUOTES` (24 ugrađena filmska citata s hintovima) i `window.MOVIE_CATALOG` (131 poznati film s godinama izlaska za lokalni autocomplete). |
 | `server.py` | Lokalni višenitni Python HTTP poslužitelj (`ThreadingTCPServer`, port `8080`) koji poslužuje statične datoteke i `/api/*` rute. |
 | `manifest.json` | PWA manifest (`Kviz Arena`, `display: "standalone"`, `orientation: "portrait"`). |
-| `sw.js` | Service Worker (`CACHE_NAME = "kviz-arena-v6"`), network-first za app shell, zaobilazi `/api/` i vanjske domene. |
+| `sw.js` | Service Worker (`CACHE_NAME = "kviz-arena-v7"`), network-first za app shell, zaobilazi `/api/` i vanjske domene. |
 | `icon.svg` | SVG ikona aplikacije. |
 
 ### Datoteke koje `server.py` stvara na disku pri korištenju
@@ -222,7 +222,7 @@ Ključ u `localStorage`: `movie_quotes_hub_v1`
 ## 6. Napomene za nastavak razvoja
 
 1. **Terminal i radni direktorij:** pokreni naredbe iz `c:\Projekti\Kviz`.
-2. **Cache busting:** Pri svakoj izmjeni u `index.html`, `styles.css`, `app.js` ili `quotes.js` obavezno podigni `CACHE_NAME` u `sw.js` (trenutno `"kviz-arena-v6"`).
+2. **Cache busting:** Pri svakoj izmjeni u `index.html`, `styles.css`, `app.js` ili `quotes.js` obavezno podigni `CACHE_NAME` u `sw.js` (trenutno `"kviz-arena-v7"`).
 3. **Vanjski servisi bez API ključa:**
    - OpenTDB (`opentdb.com`) — pitanja su na engleskom; ima rate limit od 1 zahtjeva svakih 5 sekundi po IP-u.
    - iTunes Search API (`itunes.apple.com`) — vraća 30s audio previewe.

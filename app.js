@@ -1552,6 +1552,7 @@
           <button type="button" class="score-adj-btn plus" data-adj-player="${escapeHtml(playerId)}" data-adj-type="pts" data-adj-delta="10">+10</button>
           <button type="button" class="score-adj-btn plus" data-adj-player="${escapeHtml(playerId)}" data-adj-type="pts" data-adj-delta="25">+25</button>
           ${winBtns}
+          </button>
         </div>
       `;
     };
@@ -1660,45 +1661,58 @@
     const usedCount = Object.keys(d.usedIds || {}).length;
 
     return `
-      <div class="card">
+      <div class="card setup-card">
         <div class="card-meta">
-          <strong>Igrači i postavke</strong>
-          <span>${usedCount} odigranih bez ponavljanja</span>
+          <strong>Priprema kviza</strong>
+          <span>${usedCount} odigranih pitanja</span>
         </div>
 
-        <div class="setup-label" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <span>Igrači (${activePlayers.length} aktivnih)</span>
-          ${savedPlayers.length ? `<button type="button" class="btn btn-ghost btn-sm" id="clearAllPlayersBtn" style="padding:2px 8px;font-size:0.72rem;color:var(--danger);">🗑️ Obriši sve</button>` : ""}
+        <div class="setup-grid">
+          <section class="setup-section setup-section-wide">
+            <div class="setup-label setup-label-row">
+              <span>Igrači <b>${activePlayers.length} aktivna</b></span>
+              ${savedPlayers.length ? `<button type="button" class="btn btn-ghost btn-sm" id="clearAllPlayersBtn">Obriši sve</button>` : ""}
+            </div>
+            <div class="setup-player-grid">${rosterHtml}</div>
+            <form class="guess-form setup-add-player" id="addPlayerForm">
+              <input class="input" id="newPlayerNameInput" type="text" maxlength="20" placeholder="Dodaj igrača" />
+              <button type="submit" class="btn btn-secondary btn-sm">Dodaj</button>
+            </form>
+          </section>
+
+          <section class="setup-section setup-section-wide">
+            <div class="setup-label">Tema kviza</div>
+            <div class="topic-grid">${topicChips}</div>
+            <div class="topic-hint">${escapeHtml(activeTopic.hint)}</div>
+          </section>
+
+          <section class="setup-section">
+            <div class="setup-label">Broj pitanja${activePlayers.length > 0 ? ` · ${Math.round(Number(d.roundLength) / activePlayers.length)} po igraču` : ""}</div>
+            <div class="setup-option-grid setup-option-grid-three">${lenChips}</div>
+          </section>
+
+          <section class="setup-section">
+            <div class="setup-label">Cilj meča</div>
+            <div class="setup-option-grid setup-option-grid-four">${targetChips}</div>
+          </section>
+
+          <section class="setup-section setup-section-wide">
+            <div class="setup-label">Tajmer po potezu</div>
+            <div class="setup-option-grid setup-option-grid-three">${timerChips}</div>
+          </section>
+
+          <section class="setup-section setup-section-wide setup-actions">
+            <button type="button" class="chip ${d.stealEnabled ? "active" : ""}" id="toggleStealBtn">
+              Krađa: ${d.stealEnabled ? "ON" : "OFF"}
+            </button>
+            <button type="button" class="chip ${d.soundEnabled ? "active" : ""}" id="toggleSoundBtn">
+              Zvukovi: ${d.soundEnabled ? "ON" : "OFF"}
+            </button>
+          </section>
         </div>
-        <div class="chip-grid">${rosterHtml}</div>
-        <form class="guess-form" id="addPlayerForm" style="margin-top:8px;">
-          <input class="input" id="newPlayerNameInput" type="text" maxlength="20" placeholder="Dodaj igrača (npr. Luka) — pamti se trajno..." />
-          <button type="submit" class="btn btn-secondary btn-sm">➕ Dodaj</button>
-        </form>
 
-        <div class="setup-label">Tema</div>
-        <div class="chip-grid">${topicChips}</div>
-        <div class="topic-hint">${escapeHtml(activeTopic.hint)}</div>
-
-        <div class="setup-label">Broj pitanja u rundi${activePlayers.length > 0 ? ` (${Math.round(Number(d.roundLength) / activePlayers.length)} po igraču)` : ""}</div>
-        <div class="chip-row">${lenChips}</div>
-
-        <div class="setup-label">Cilj meča (sezona)</div>
-        <div class="chip-row">${targetChips}</div>
-
-        <div class="setup-label">Tajmer po potezu</div>
-        <div class="chip-row">${timerChips}</div>
-
-        <div class="action-row">
-          <button type="button" class="chip ${d.stealEnabled ? "active" : ""}" id="toggleStealBtn">
-            Krađa: ${d.stealEnabled ? "ON" : "OFF"}
-          </button>
-          <button type="button" class="chip ${d.soundEnabled ? "active" : ""}" id="toggleSoundBtn">
-            Zvukovi: ${d.soundEnabled ? "ON" : "OFF"}
-          </button>
-        </div>
-        <div style="margin-top:14px;">
-          <button type="button" class="btn btn-primary" style="width:100%;" id="startDuelRoundBtn" ${duelLoading || !activePlayers.length ? "disabled" : ""}>
+        <div class="setup-start">
+          <button type="button" class="btn btn-primary" id="startDuelRoundBtn" ${duelLoading || !activePlayers.length ? "disabled" : ""}>
             ${duelLoading ? "Učitavam svježa pitanja..." : !activePlayers.length ? "Dodaj ili uključi igrača za početak" : escapeHtml(buttonLabel)}
           </button>
         </div>
