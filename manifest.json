@@ -1,0 +1,19 @@
+{
+  "name": "Kviz Arena",
+  "short_name": "Kviz Arena",
+  "description": "Zabavna kviz igra pogađanja filmova, citata, glazbe i serija za društvo.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0d14",
+  "theme_color": "#0b0d14",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

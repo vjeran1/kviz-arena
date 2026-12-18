@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*.json.tmp
+players.json
+hall_of_fame.json
+custom_questions.json
+.DS_Store
+/.runtime-data/
