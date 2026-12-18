@@ -13,12 +13,12 @@
 | Datoteka | Uloga |
 | --- | --- |
 | `index.html` | Glavna HTML ljuska (`#view-duel`, gornja traka `.topbar` sa semaforom `.score-pill`, PWA install banner `#installBanner`). |
-| `styles.css` | Tamna mobilna tema, stilovi za semafor, čipove, kartice pitanja, autocomplete, audio player, zamućene postere, konfete, Hall of Fame i forme. |
+| `styles.css` | Tamna mobilna tema, stilovi za semafor, čipove, kartice pitanja, autocomplete, audio player, konfete, Hall of Fame i forme. |
 | `app.js` | Cjelokupna logika igre, stanje (`localStorage` + sync sa serverom), dohvat pitanja, bodovanje, krađa, tajmer, Web Audio SFX, Hall of Fame, statistika, Undo i vlastita pitanja. |
 | `quotes.js` | `window.BUILTIN_QUOTES` (24 ugrađena filmska citata s hintovima) i `window.MOVIE_CATALOG` (131 poznati film s godinama izlaska za lokalni autocomplete). |
 | `server.py` | Lokalni višenitni Python HTTP poslužitelj (`ThreadingTCPServer`, port `8080`) koji poslužuje statične datoteke i `/api/*` rute. |
 | `manifest.json` | PWA manifest (`Kviz Arena`, `display: "standalone"`, `orientation: "portrait"`). |
-| `sw.js` | Service Worker (`CACHE_NAME = "kviz-arena-v5"`), network-first za app shell, zaobilazi `/api/` i vanjske domene. |
+| `sw.js` | Service Worker (`CACHE_NAME = "kviz-arena-v6"`), network-first za app shell, zaobilazi `/api/` i vanjske domene. |
 | `icon.svg` | SVG ikona aplikacije. |
 
 ### Datoteke koje `server.py` stvara na disku pri korištenju
@@ -80,23 +80,21 @@ Ova konfiguracija namjerava koristiti Python 3.14 i ne zahtijeva vanjske Python 
 - Pobjedu u rundi (za cilj meča: `Slobodno`, `Do 3 🏆`, `Do 5 🏆`, `Do 7 🏆`) osvaja samo igrač s jedinstvenim najvećim brojem bodova u rundi (`getRoundWinners`). U slučaju izjednačenja na vrhu, nitko ne dobiva pobjedu runde.
 
 ### Teme (`TOPICS` u `app.js`)
-- `mix` (**Sve (Mix)**): audio pjesme, izvođač (6 opcija), godina pjesme (6 opcija), zamućeni posteri, filmski citati, vlastita pitanja + OpenTDB (film, glazba, TV serije).
+- `mix` (**Sve (Mix)**): audio pjesme, izvođač (6 opcija), godina pjesme (6 opcija), filmski citati, vlastita pitanja + OpenTDB (film, glazba, TV serije).
 - `music_mix` (**Glazba Mix**): 75% audio varijanti (`song`, `artist_mc`, `song_year`) + OpenTDB glazbeni kviz.
 - `songs` (**Pogodi pjesmu**): 30s audio isječak + slobodan upis uz autocomplete.
 - `artists` (**Izvođač (6)**): 30s audio isječak + 6 ponuđenih izvođača (`buildArtistMcItem`).
 - `song_years` (**Godina pjesme**): 30s audio isječak + 6 bliskih godina (`buildSongYearItem`).
-- `posters` (**Zamućeni posteri**): poster počinje zamućen (`18px`) + slobodan upis filma uz autocomplete.
-- `film` (**Filmovi**): zamućeni posteri, filmski citati, godina filma (6 opcija, `buildMovieYearItem`) i OpenTDB filmski kviz.
+- `film` (**Filmovi**): filmski citati, godina filma (6 opcija, `buildMovieYearItem`) i OpenTDB filmski kviz.
 - `tv` (**TV Serije**): OpenTDB kategorija `14`.
 - `pub` (**Pub Kviz**): OpenTDB kategorije `15` (Videoigre), `9` (Opće znanje), `21` (Sport), `22` (Geografija), `23` (Povijest).
 - `quotes` (**Samo citati**): ugrađeni citati (`BUILTIN_QUOTES`) + vlastiti citati.
 - `custom` (**Naša pitanja**): isključivo pitanja i citati iz `state.customQuestions`.
 
 ### Bodovanje i hintovi (`computeDuelWorth`)
-- **Slobodan upis (`song`, `quote`, `poster`):** početno **150 bod** (min. **40 bod**):
+- **Slobodan upis (`song`, `quote`):** početno **150 bod** (min. **40 bod**):
   - `song`: `artist` (-30), `yearGenre` (-15), `album` (-15)
   - `quote`: `yearGenre` (-15), `cast` (-15), `director` (-15), `tagline` (-15)
-  - `poster`: `sharpen1` (-20, smanjuje blur s `18px` na `10px`), `sharpen2` (-20, smanjuje blur na `4px`), `yearGenre` (-15), `director` (-15)
   - Prazni/`"N/A"` hintovi automatski se filtriraju i ne prikazuju.
 - **6 ponuđenih opcija (`artist_mc`, `song_year`, `movie_year`):** početno **100 bod** (min. **30 bod**):
   - `50/50 Pomoć`: uklanja 3 kriva odgovora za **-35 bod**
@@ -115,7 +113,7 @@ Ova konfiguracija namjerava koristiti Python 3.14 i ne zahtijeva vanjske Python 
 - **Tajmer (`getQuestionTimeLimit`)** na bazi odabrane postavke (`0`, `20s`, `30s`):
   - `song`: `+25s` (45s / 55s)
   - `artist_mc`, `song_year`: `+20s` (40s / 50s)
-  - `quote`, `poster`: `+15s` (35s / 45s)
+  - `quote`: `+15s` (35s / 45s)
   - `movie_year`: `+5s` (25s / 35s)
   - `trivia`: osnovno (`20s` / `30s`)
   - Na audio pitanjima odbrojavanje kreće tek nakon prvog pritiska na **Play (`▶`)**.
@@ -136,7 +134,6 @@ Ova konfiguracija namjerava koristiti Python 3.14 i ne zahtijeva vanjske Python 
 - `GET /api/movies?q=<upit>` → pretražuje IMDb suggestion API (`v3.sg.media-imdb.com`), uz fallback na iTunes Search API. Vraća `{ "results": [{ "title", "year" }] }`.
 - `GET /api/song-search?q=<upit>` → iTunes Search API (`country=US`, `entity=song`, `limit=40`), filtrira karaoke/tribute/instrumental/lullaby zapise.
 - `GET /api/songs?batches=<1..8>` → nasumično bira kolekcije iz `SONG_SEEDS` (263 svjetska i regionalna pop, rock, metal, indie i soundtrack izvođača/kolekcije) i vraća pjesme s `previewUrl`.
-- `GET /api/posters?batches=<1..8>` → nasumično bira iz `POSTER_SEEDS` (65 filmskih pojmova) i vraća filmove s `600x600bb` posterima.
 - `GET /api/hof` → `{ "entries": [...], "exists": bool }` iz `hall_of_fame.json`.
 - `GET /api/custom-questions` → `{ "entries": [...], "exists": bool }` iz `custom_questions.json`.
 - `GET /api/players` → `{ "entries": [...], "exists": bool }` iz `players.json`.
@@ -183,7 +180,6 @@ Ključ u `localStorage`: `movie_quotes_hub_v1`
     "usedIds": {},
     "triviaQueue": [],
     "songQueue": [],
-    "posterQueue": [],
     "opentdbToken": "",
     "revealedHints": [],
     "eliminatedOptions": [],
@@ -226,9 +222,9 @@ Ključ u `localStorage`: `movie_quotes_hub_v1`
 ## 6. Napomene za nastavak razvoja
 
 1. **Terminal i radni direktorij:** pokreni naredbe iz `c:\Projekti\Kviz`.
-2. **Cache busting:** Pri svakoj izmjeni u `index.html`, `styles.css`, `app.js` ili `quotes.js` obavezno podigni `CACHE_NAME` u `sw.js` (trenutno `"kviz-arena-v5"`).
+2. **Cache busting:** Pri svakoj izmjeni u `index.html`, `styles.css`, `app.js` ili `quotes.js` obavezno podigni `CACHE_NAME` u `sw.js` (trenutno `"kviz-arena-v6"`).
 3. **Vanjski servisi bez API ključa:**
    - OpenTDB (`opentdb.com`) — pitanja su na engleskom; ima rate limit od 1 zahtjeva svakih 5 sekundi po IP-u.
-   - iTunes Search API (`itunes.apple.com`) — vraća 30s audio previewe i 600x600 postere.
+   - iTunes Search API (`itunes.apple.com`) — vraća 30s audio previewe.
    - IMDb Suggestion API (`v3.sg.media-imdb.com`) — autocomplete filmova s godinama.
 4. **Lokalni podaci:** Ako korisnik već ima starije zapise u `localStorage` pod ključem `movie_quotes_hub_v1`, `savedPlayers` i `hallOfFame` čitaju se iz preglednika i sinkroniziraju sa serverom ako lokalne `.json` datoteke još ne postoje.

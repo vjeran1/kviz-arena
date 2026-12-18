@@ -1,4 +1,4 @@
-const CACHE_NAME = "kviz-arena-v5";
+const CACHE_NAME = "kviz-arena-v6";
 const APP_SHELL = [
   "./",
   "./index.html",

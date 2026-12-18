@@ -144,23 +144,6 @@ SONG_SEEDS = [
     ("dubioza kolektiv", "HR"), ("elemental", "HR"), ("nola", "HR"),
 ]
 
-POSTER_SEEDS = [
-    "batman", "star wars", "lord of the rings", "matrix", "harry potter",
-    "avengers", "jurassic park", "godfather", "pulp fiction", "inception",
-    "interstellar", "gladiator", "alien", "terminator", "pirates of the caribbean",
-    "toy story", "shrek", "spider-man", "indiana jones", "die hard",
-    "john wick", "mad max", "back to the future", "forrest gump", "shawshank",
-    "fight club", "joker", "dune", "titanic", "avatar",
-    "blade runner", "rocky", "scarface", "goodfellas", "se7en",
-    "parasite", "whiplash", "django", "oppenheimer", "barbie",
-    "deadpool", "guardians of the galaxy", "iron man", "ghostbusters", "jaws",
-    "shining", "top gun", "braveheart", "truman show", "big lebowski",
-    "fargo", "memento", "prestige", "snatch", "arrival",
-    "get out", "knives out", "ratatouille", "spirited away", "lion king",
-    "wall-e", "up", "skyfall", "casino royale", "taxi driver",
-]
-
-
 def fetch_json(url, timeout=8):
     req = urllib.request.Request(
         url,
@@ -236,35 +219,6 @@ def validate_json_entries(entries):
         if len(entry_id) > 256:
             return False
     return True
-
-
-def search_itunes_posters(query, limit=10):
-    encoded = urllib.parse.quote(query.strip())
-    url = (
-        f"https://itunes.apple.com/search?term={encoded}"
-        f"&country=US&media=movie&entity=movie&limit={limit}"
-    )
-    data = fetch_json(url)
-    results = []
-    for item in data.get("results", []):
-        title = (item.get("trackName") or "").strip()
-        art = (item.get("artworkUrl100") or "").strip()
-        if not title or not art:
-            continue
-        poster_url = art.replace("100x100bb", "600x600bb")
-        desc = (item.get("shortDescription") or item.get("longDescription") or "").strip()
-        if len(desc) > 160:
-            desc = desc[:157].rstrip() + "..."
-        results.append({
-            "id": item.get("trackId") or title,
-            "movie": title,
-            "year": (item.get("releaseDate") or "")[:4],
-            "genre": (item.get("primaryGenreName") or "Movie").strip(),
-            "director": (item.get("artistName") or "N/A").strip(),
-            "tagline": desc or "N/A",
-            "posterUrl": poster_url,
-        })
-    return results
 
 
 EXCLUDED_SONG_TERMS = (
@@ -378,19 +332,6 @@ class AppHandler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json({"results": search_itunes_songs(query, "US", 40)})
             except Exception as exc:
                 return self.send_json({"error": str(exc), "results": []}, status=502)
-
-        if parsed.path == "/api/posters":
-            params = urllib.parse.parse_qs(parsed.query)
-            count = safe_int((params.get("batches") or ["4"])[0], 4, 1, 8)
-            chosen = random.sample(POSTER_SEEDS, min(count, len(POSTER_SEEDS)))
-            posters = []
-            for seed in chosen:
-                try:
-                    posters.extend(search_itunes_posters(seed, 8))
-                except Exception:
-                    continue
-            random.shuffle(posters)
-            return self.send_json({"results": posters})
 
         if parsed.path == "/api/songs":
             params = urllib.parse.parse_qs(parsed.query)

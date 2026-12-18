@@ -31,7 +31,6 @@
     usedIds: {},
     triviaQueue: [],
     songQueue: [],
-    posterQueue: [],
     opentdbToken: "",
     revealedHints: [],
     eliminatedOptions: [],
@@ -99,6 +98,13 @@
       }
       const parsed = JSON.parse(raw);
       const duel = { ...structuredClone(defaultDuel), ...(parsed.duel || {}) };
+      if (duel.topic === "posters") duel.topic = "mix";
+      duel.questions = Array.isArray(duel.questions)
+        ? duel.questions.filter((question) => question?.kind !== "poster")
+        : [];
+      if (duel.currentIndex >= duel.questions.length && duel.status === "playing") {
+        duel.status = "idle";
+      }
       if (!parsed.duel?.scores || typeof parsed.duel.scores !== "object") {
         duel.scores = {};
       }
@@ -364,7 +370,6 @@
             genre: String(r.primaryGenreName || "Pop").trim(),
             year: r.releaseDate ? String(r.releaseDate).slice(0, 4) : "",
             previewUrl: String(r.previewUrl || "").trim(),
-            posterUrl: r.artworkUrl100 ? String(r.artworkUrl100).replace("100x100bb", "600x600bb") : "",
             tagline: String(r.shortDescription || r.longDescription || "").trim().slice(0, 160)
           }));
         resolve(parsed);
@@ -666,7 +671,7 @@
     if (!base) return 0;
     if (q?.kind === "song") return base + 25;
     if (q?.kind === "artist_mc" || q?.kind === "song_year") return base + 20;
-    if (q?.kind === "quote" || q?.kind === "poster") return base + 15;
+    if (q?.kind === "quote") return base + 15;
     if (q?.kind === "movie_year") return base + 5;
     return base;
   }
@@ -925,11 +930,6 @@
     return (state.duel.songQueue || []).filter((item) => !used[item.uid] && item.previewUrl);
   }
 
-  function filterUnusedPosters() {
-    const used = state.duel.usedIds || {};
-    return (state.duel.posterQueue || []).filter((item) => !used[item.uid] && item.posterUrl);
-  }
-
   async function refillTriviaQueueIfNeeded(topic) {
     const allCats = getTopicTriviaCategories(topic);
     if (!allCats.length) return;
@@ -1004,59 +1004,6 @@
     saveState();
   }
 
-  async function refillPosterQueueIfNeeded(topic) {
-    if (topic !== "posters" && topic !== "film" && topic !== "mix") return;
-    if (filterUnusedPosters().length >= state.duel.roundLength) return;
-
-    try {
-      let rawPosters = [];
-      if (await checkLocalApi()) {
-        const res = await fetch("./api/posters?batches=5");
-        if (res.ok) {
-          const data = await res.json();
-          rawPosters = data?.results || [];
-        }
-      }
-      if (!rawPosters.length) {
-        const fallbackSeeds = ["batman", "matrix", "inception", "gladiator", "avatar", "dune", "interstellar"];
-        const pick = fallbackSeeds[Math.floor(Math.random() * fallbackSeeds.length)];
-        const jsonp = await searchItunesJsonp(pick, "movie", "movie");
-        rawPosters = jsonp.map((m) => ({
-          id: m.id,
-          movie: m.title,
-          year: m.year,
-          genre: m.genre,
-          director: m.artist,
-          tagline: m.tagline,
-          posterUrl: m.posterUrl
-        }));
-      }
-      const used = state.duel.usedIds || {};
-      const existingIds = new Set((state.duel.posterQueue || []).map((x) => x.uid));
-      for (const p of rawPosters) {
-        if (!p?.movie || !p?.posterUrl) continue;
-        const uid = `poster-${p.id || hashText(p.movie)}`;
-        if (!used[uid] && !existingIds.has(uid)) {
-          state.duel.posterQueue.push({
-            uid,
-            kind: "poster",
-            categoryLabel: "Zamućeni poster",
-            movie: p.movie,
-            aliases: [],
-            year: p.year || "N/A",
-            genre: p.genre || "Film",
-            director: p.director || "N/A",
-            tagline: p.tagline || "N/A",
-            posterUrl: p.posterUrl
-          });
-          existingIds.add(uid);
-        }
-      }
-      saveState();
-    } catch {
-      // Ignore poster fetch error cleanly.
-    }
-  }
 
   // -------------------- MULTI-PLAYER GAMEPLAY --------------------
 
@@ -1182,7 +1129,6 @@
     if (q.songUid) d.usedIds[q.songUid] = true;
     d.triviaQueue = (d.triviaQueue || []).filter((x) => x.uid !== q.uid);
     d.songQueue = (d.songQueue || []).filter((x) => x.uid !== q.uid && x.uid !== q.songUid);
-    d.posterQueue = (d.posterQueue || []).filter((x) => x.uid !== q.uid);
   }
 
   async function startNewDuelRound() {
@@ -1206,8 +1152,7 @@
       const triviaTopic = d.topic === "music_mix" ? "music" : d.topic;
       await Promise.all([
         refillTriviaQueueIfNeeded(triviaTopic).catch(() => {}),
-        refillSongQueueIfNeeded(d.topic).catch(() => {}),
-        refillPosterQueueIfNeeded(d.topic).catch(() => {})
+        refillSongQueueIfNeeded(d.topic).catch(() => {})
       ]);
 
       const unusedQuotes = getUnusedLocalQuotes();
@@ -1215,7 +1160,6 @@
       const unusedCustomQuotes = unusedCustomAll.filter((c) => c.kind === "quote");
       const unusedTrivia = shuffleArray(filterUnusedTrivia(triviaTopic));
       const unusedSongs = shuffleArray(filterUnusedSongs());
-      const unusedPosters = shuffleArray(filterUnusedPosters());
       let picked = [];
       let topicExtras = [];
 
@@ -1229,8 +1173,6 @@
         picked = unusedSongs.slice(0, roundSize).map((s) => buildArtistMcItem(s, unusedSongs));
       } else if (d.topic === "song_years") {
         picked = unusedSongs.map(buildSongYearItem).filter(Boolean).slice(0, roundSize);
-      } else if (d.topic === "posters") {
-        picked = unusedPosters.slice(0, roundSize);
       } else if (d.topic === "music_mix") {
         const songPool = unusedSongs.slice(0, roundSize * 2);
         const variants = [];
@@ -1259,18 +1201,16 @@
             .filter((x) => x && !usedMap[x.uid])
         );
         const quotePool = shuffleArray([...unusedCustomQuotes, ...unusedQuotes]);
-        const posterTarget = Math.min(unusedPosters.length, Math.max(1, Math.floor(roundSize / 4)));
         const quoteTarget = Math.min(quotePool.length, Math.max(1, Math.floor(roundSize / 4)));
         const yearTarget = Math.min(movieYearPool.length, Math.max(1, Math.floor(roundSize / 4)));
         picked = shuffleArray([
-          ...unusedPosters.slice(0, posterTarget),
           ...quotePool.slice(0, quoteTarget),
           ...movieYearPool.slice(0, yearTarget),
-          ...unusedTrivia.slice(0, Math.max(0, roundSize - posterTarget - quoteTarget - yearTarget))
+          ...unusedTrivia.slice(0, Math.max(0, roundSize - quoteTarget - yearTarget))
         ]);
-        topicExtras = [...unusedPosters, ...quotePool, ...movieYearPool, ...unusedTrivia];
+        topicExtras = [...quotePool, ...movieYearPool, ...unusedTrivia];
       } else {
-        // "mix": Typed Songs + Artist 6-opt + Song Year 6-opt + Blurred Posters + Quotes + Custom + Trivia
+        // "mix": Typed Songs + Artist 6-opt + Song Year 6-opt + Quotes + Custom + Trivia
         const songPool = unusedSongs.slice(0, roundSize * 2);
         const audioVariants = [];
         songPool.forEach((s, i) => {
@@ -1282,21 +1222,18 @@
 
         const customTarget = Math.min(unusedCustomAll.length, Math.max(1, Math.floor(roundSize / 5)));
         const audioTarget = Math.min(audioVariants.length, Math.max(2, Math.floor(roundSize / 2)));
-        const posterTarget = Math.min(unusedPosters.length, Math.max(1, Math.floor(roundSize / 5)));
         const quoteTarget = Math.min(unusedQuotes.length, Math.max(1, Math.floor(roundSize / 5)));
         const audioPicked = shuffleArray(audioVariants).slice(0, audioTarget);
-        const triviaTarget = Math.max(0, roundSize - audioPicked.length - posterTarget - quoteTarget - customTarget);
+        const triviaTarget = Math.max(0, roundSize - audioPicked.length - quoteTarget - customTarget);
 
         picked = shuffleArray([
           ...audioPicked,
           ...unusedCustomAll.slice(0, customTarget),
-          ...unusedPosters.slice(0, posterTarget),
           ...unusedQuotes.slice(0, quoteTarget),
           ...unusedTrivia.slice(0, triviaTarget)
         ]);
         topicExtras = [
           ...unusedCustomAll,
-          ...unusedPosters,
           ...audioVariants,
           ...unusedTrivia,
           ...unusedQuotes
@@ -1382,9 +1319,6 @@
     } else if (q.kind === "song") {
       const hintCost = d.revealedHints.reduce((sum, h) => sum + (h === "artist" ? 30 : 15), 0);
       base = Math.max(40, 150 - hintCost);
-    } else if (q.kind === "poster") {
-      const hintCost = d.revealedHints.reduce((sum, h) => sum + (h === "sharpen1" || h === "sharpen2" ? 20 : 15), 0);
-      base = Math.max(40, 150 - hintCost);
     } else {
       base = Math.max(40, 150 - d.revealedHints.length * HINT_COST);
     }
@@ -1392,7 +1326,7 @@
   }
 
   function formatCorrectReveal(q) {
-    if (q.kind === "quote" || q.kind === "poster") return `${q.movie}${q.year && q.year !== "N/A" ? ` (${q.year})` : ""}`;
+    if (q.kind === "quote") return `${q.movie}${q.year && q.year !== "N/A" ? ` (${q.year})` : ""}`;
     if (q.kind === "song") return `${q.title} — ${q.artist}${q.year && q.year !== "N/A" ? ` (${q.year})` : ""}`;
     if (q.kind === "artist_mc") return `${q.artist} — "${q.title}"${q.year && q.year !== "N/A" ? ` (${q.year})` : ""}`;
     if (q.kind === "song_year") return `${q.correctAnswer} (${q.artist} — "${q.title}")`;
@@ -1662,13 +1596,12 @@
   }
 
   const TOPICS = [
-    { id: "mix", short: "Sve (Mix)", label: "Sve (Mix)", hint: "Pjesme (150), izvođači i godine (100), zamućeni posteri (150), citati (150), kviz (80) + naša pitanja." },
+    { id: "mix", short: "Sve (Mix)", label: "Sve (Mix)", hint: "Pjesme (150), izvođači i godine (100), citati (150), kviz (80) + naša pitanja." },
     { id: "music_mix", short: "Glazba Mix", label: "Glazba Mix", hint: "Kombinacija pogađanja pjesme (150), izvođača (100), godine (100) i glazbenog kviza (80)." },
     { id: "songs", short: "Pogodi pjesmu", label: "Pogodi pjesmu (Upis)", hint: "30s audio isječak — slobodan upis naziva pjesme (150 bod)." },
     { id: "artists", short: "Izvođač (6)", label: "Pogodi izvođača (6 opcija)", hint: "30s audio isječak — biraš izvođača između 6 ponuđenih opcija (100 bod)." },
     { id: "song_years", short: "Godina pjesme", label: "Godina pjesme (6 opcija)", hint: "30s audio isječak — pogađaš godinu izlaska između 6 bliskih godina (100 bod)." },
-    { id: "posters", short: "Zamućeni posteri", label: "Zamućeni posteri", hint: "Slobodan upis filma uz postupno izoštravanje zamućenog postera (150 bod)." },
-    { id: "film", short: "Filmovi", label: "Filmovi (Citati + Posteri + Kviz)", hint: "Filmski citati, posteri, godine filmova (6 opcija) i filmski kviz." },
+    { id: "film", short: "Filmovi", label: "Filmovi (Citati + Kviz)", hint: "Filmski citati, godine filmova (6 opcija) i filmski kviz." },
     { id: "tv", short: "📺 TV Serije", label: "TV Serije", hint: "Kviz pitanja o poznatim TV serijama (80 bod / Točno-Netočno 50 bod)." },
     { id: "pub", short: "🌍 Pub Kviz", label: "Pub Kviz (Igre/Sport/Povijest/Geo)", hint: "Miks općeg znanja, videoigara, sporta, geografije i povijesti." },
     { id: "quotes", short: "Samo citati", label: "Samo filmski citati", hint: "Slobodan upis filma prema citatu uz progresivne hintove (150 bod)." },
@@ -2094,7 +2027,7 @@
     for (const e of chrono) {
       const topicStr = `${e.topicId || ""} ${e.topic || ""}`.toLowerCase();
       const isMusic = /music|song|artist|glazb|pjesm|izvo/.test(topicStr);
-      const isFilm = /film|quote|poster|citat|tv|serij/.test(topicStr);
+      const isFilm = /film|quote|citat|tv|serij/.test(topicStr);
 
       for (const p of e.players) {
         const st = ensureStat(p);
@@ -2477,21 +2410,6 @@
           { key: "tagline", label: "Tagline", value: q.tagline || "", cost: 15 }
         ].filter((h) => hasValidHintVal(h.value));
         promptHtml = `<div class="quote-text">“${escapeHtml(q.quote)}”</div>`;
-      } else if (q.kind === "poster") {
-        const sharpenCount = (d.revealedHints.includes("sharpen1") ? 1 : 0) + (d.revealedHints.includes("sharpen2") ? 1 : 0);
-        const blurPx = isAnswered ? 0 : sharpenCount >= 2 ? 4 : sharpenCount === 1 ? 10 : 18;
-        const yg = [q.year, q.genre].filter(hasValidHintVal).join(" • ");
-        hintDefs = [
-          { key: "sharpen1", label: "Izoštri sliku 1", value: "Slika izoštrena", cost: 20 },
-          { key: "sharpen2", label: "Izoštri sliku 2", value: "Slika jako izoštrena", cost: 20 },
-          { key: "yearGenre", label: "Godina i žanr", value: yg, cost: 15 },
-          { key: "director", label: "Redatelj", value: q.director || "", cost: 15 }
-        ].filter((h) => h.key.startsWith("sharpen") || hasValidHintVal(h.value));
-        promptHtml = `
-          <div class="poster-stage">
-            <img class="poster-img" src="${escapeHtml(q.posterUrl)}" alt="Filmski poster" style="filter: blur(${blurPx}px);" />
-          </div>
-        `;
       } else {
         const yg = [q.year, q.genre].filter(hasValidHintVal).join(" • ");
         hintDefs = [
@@ -2916,7 +2834,6 @@
         state.duel.usedIds = {};
         state.duel.triviaQueue = [];
         state.duel.songQueue = [];
-        state.duel.posterQueue = [];
         state.duel.opentdbToken = "";
         saveState();
         renderDuelView();
